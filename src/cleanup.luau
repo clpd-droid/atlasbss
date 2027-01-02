@@ -1,4 +1,5 @@
 const State = require("@s/state")
+const Config = require("@s/core/config")
 const Hooks = require("@s/listeners/state").List
 
 const Listeners = require("@s/core/listeners")
@@ -16,6 +17,11 @@ return function(screen: ScreenGui)
 
 	Listeners.DisconnectAll()
 	Tasks.CancelAll()
+
+	const saved, err = Config.SaveConfig(true)
+	if not saved then
+		warn(`Failed to save config during cleanup: {err}`)
+	end
 
 	if _G.dev then
 		require("@s/movement/pathfinding/draw_route").Destroy()

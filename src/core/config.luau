@@ -128,6 +128,11 @@ const function Export(include_private: boolean?): string
 		end
 	end
 
+	-- Give an all-default clipboard export an explicit identity.
+	if not include_private and next(config) == nil then
+		config._atlas_defaults = true
+	end
+
 	return HttpService:JSONEncode(config)
 end
 

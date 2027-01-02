@@ -202,7 +202,7 @@ const function LoadPlayerConfig(load_config: (string) -> (boolean, string?)): st
 	return load_error
 end
 
-const function Redirect(name: string, replacement: string): (boolean, string?)
+const function Redirect(name: string, replacement: string): (boolean, string?, boolean?)
 	const old_map = autoload_map
 	local updated: AutoloadMap?
 
@@ -216,12 +216,12 @@ const function Redirect(name: string, replacement: string): (boolean, string?)
 
 	if updated then
 		if not isfile(`atlas/{replacement}.json`) then
-			return false, "Cannot redirect to a missing config"
+			return false, "Cannot redirect to a missing config", false
 		end
 
 		-- stylua: ignore start
 		const ok, err = save_autoload(updated)
-		if not ok then return false, err end
+		if not ok then return false, err, false end
 	end
 
 	const selected = State.SelectedProfile
@@ -234,13 +234,14 @@ const function Redirect(name: string, replacement: string): (boolean, string?)
 				selected.Autoload = replacement
 			end
 
-			return false, `{err}\n{err2}`
+			-- The saved profiles still depend on the replacement.
+			return false, `{err}\n{err2}`, true
 		end
 	elseif ok and updated and selected.Autoload == name then
 		selected.Autoload = replacement
 	end
 
-	return ok, if ok then nil else `Failed to delete config file: {err}`
+	return ok, if ok then nil else `Failed to delete config file: {err}`, false
 end
 
 return {

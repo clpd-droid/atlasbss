@@ -139,8 +139,17 @@ const function RenameConfig(old_name: string, new_name: string): (boolean, strin
 	const ok2, err2 = copy_config(old_name, new_name)
 	if not ok2 then return false, err2 end
 
-	const ok3, err3 = Autoload.Redirect(old_name, new_name)
-	if not ok3 then return false, err3 end
+	const ok3, err3, in_use = Autoload.Redirect(old_name, new_name)
+	-- stylua: ignore end
+	if not ok3 then
+		if not in_use then
+			const removed, reason = pcall(delfile, `atlas/{new_name}.json`)
+			if not removed then
+				return false, `{err3}\nFailed to remove {new_name}: {reason}`
+			end
+		end
+		return false, err3
+	end
 
 	if State.ActiveConfig == old_name then
 		State.ActiveConfig = new_name
@@ -235,6 +244,29 @@ const function ImportJSON(json_string: string, loaded_name: string?): (boolean, 
 	const ok, content = pcall(HttpService.JSONDecode, HttpService, json_string)
 	if not ok or type(content) ~= "table" then return false, `Failed to decode JSON: {content}` end
 	-- stylua: ignore end
+
+	-- Local files may contain only private settings or be empty. Clipboard
+	-- imports replace the active config, so validate before applying defaults.
+	if not loaded_name then
+		local recognized = content._atlas_defaults == true
+		for id, value in content do
+			if type(id) ~= "string" then
+				return false, "Expected a config object, not an array"
+			end
+
+			const default = Defaults[id]
+			if default ~= nil and not Config.IsPrivate(id) then
+				if type(value) ~= type(default) then
+					return false, `Invalid value for {id}`
+				end
+				recognized = true
+			end
+		end
+
+		if not recognized then
+			return false, "No recognized settings in this config"
+		end
+	end
 
 	return Import(content, loaded_name)
 end
